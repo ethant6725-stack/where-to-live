@@ -1,0 +1,15 @@
+# Raw downloads stay on the laptop; the site reads only data_clean/site_*.
+data_raw/
+notes/
+.venv/
+__pycache__/
+*.pyc
+.claude/
+.env
+*.key
+secrets.toml
+.streamlit/secrets.toml
+# Cleaned files from earlier weeks that the site does not use (one is over GitHub's 100 MB limit)
+data_clean/hmda_*.csv
+output/hunt_sample.xlsx
+output/join_warmup.xlsx

@@ -1,0 +1,40 @@
+# The Relocation Terminal: where should a finance graduate live?
+
+A Streamlit website for the FINN 43203 (Financial Data Analytics I) capstone. A visitor fills out a short
+investor-style questionnaire; the answers become weights on six factors, and every US county gets a fit
+score from 0 to 100. The site ranks the counties, maps them, compares any two side by side, checks the rent
+against the visitor's salary, and explains its method on a "How this works" tab.
+
+## The six factors
+
+| Factor | What it measures | Better when | Source and date |
+|---|---|---|---|
+| Rent | typical monthly rent, September 2026 | lower | Zillow Observed Rent Index, county file |
+| Job outlook | change in employed residents, 2018 to 2023 (%) | higher | USDA Economic Research Service (BLS LAUS) |
+| Comfortable weather | months whose 2015-2024 average temperature is in the visitor's range | more months | NOAA nClimDiv county temperatures (Dec 2026 file) |
+| Education | adults 25-44 with some education after high school (%) | higher | County Health Rankings & Roadmaps, 2025 |
+| Culture | arts, entertainment, and recreation businesses per 10,000 residents | higher | Census County Business Patterns 2023, Census population estimates 2024 |
+| Family | straight-line miles to the visitor's family's county | closer | Census 2025 county gazetteer |
+
+## Fit score
+
+Counties missing a value for any factor with a weight above 0 are left out. On each factor, a county's score
+is the percent of remaining counties whose value is as bad as or worse than its own (the best scores 100).
+The fit score is the weighted average of those scores. The quiz ranks the factors by binary insertion; the top
+factor gets weight N (the number of factors) and the last gets 1. Visitors can rebalance any weight from 0 to 10.
+
+## Files
+
+- `app.py`: the website. `fit.py`: factors, percentile scores, and the fit score.
+- `data_clean/site_*.csv`, `data_clean/site_counties.geojson`: the data the site reads.
+- `scripts/build_site_data.py`: rebuilds those files from the raw downloads (kept out of this repository) and
+  writes `output/cleaning_log.md` and `output/memo_site_data.md`.
+- `scripts/check_fit.py`, `scripts/check_ranking.py`: checks of the arithmetic against the course's worked
+  example (Benton County, AR, fit 63.5, rank 205 of 1,358) and against an independent recomputation.
+
+## Run it
+
+```
+pip install -r requirements.txt
+streamlit run app.py
+```
