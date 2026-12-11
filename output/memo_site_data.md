@@ -132,8 +132,8 @@ Built by scripts/build_site_data.py from the raw files in data_raw/ (see data_ra
 - County Health Rankings: 3152 county rows, 3152 distinct codes; 9 blank Some College values (Connecticut's old counties, kept in the file without values).
 - County Business Patterns: 3142 counties with a row for all industries, 2496 with an arts row; the 646 counties without an arts row get 0 arts businesses.
 - NOAA: 0 monthly values carry the missing code -99.90 in 2015 to 2024; the code is used only for months not yet observed.
-- Counties with a value, out of 3,222: rent 1,358, job_growth 3,210, some_college 3,143, arts_per_10k 3,142, weather 3,133, center point 3,222.
-- Counties with a value in all six factors: 1,357.
+- Counties with a value, out of 3,222: rent 1,358, rent_burden 1,358, job_growth 3,210, some_college 3,143, arts_per_10k 3,142, weather 3,133, center point 3,222.
+- Counties with a value in all seven factors: 1,357.
 
 ## Cleaning
 
@@ -149,29 +149,31 @@ Every step, in order, with its row counts. Filter steps are the only steps that 
 | 6J | State lookup | STATE | left join, many spine rows to one state row; 3144 matched | 3222 | 3222 | 3144 matched | 17 | 340,110,988 |
 | 7C | Zillow rent | StateCodeFIPS, MunicipalCodeFIPS -> GEOID | five-character text key built as StateCodeFIPS + MunicipalCodeFIPS | 1366 | 1366 | 1366 | 151 | 2,190,200.54 (sum of 2026-09-30) |
 | 8C | Zillow rent | 2026-09-30 -> rent | text to decimal dollars | 1366 | 1366 | 1366 | 152 | 2,190,200.54 |
-| 9J | Zillow rent, September 2026 | GEOID | left join onto the spine; 1358 matched | 3222 | 3222 | 1358 matched | 18 | 340,110,988 |
-| 10F | USDA ERS | FIPS_Code | keep county rows; national and state rows (codes ending in 000) removed | 3286 | 3233 | 53 removed | 104 | 161,750,934 (sum of Employed_2023) |
-| 11C | USDA ERS | Employed_2018, Employed_2023 -> job_growth | percent change in employed residents, 2018 to 2023; blank when either year is blank | 3233 | 3233 | 3218 | 105 | 161,750,934 (sum of Employed_2023) |
-| 12C | USDA ERS | Median_Household_Income_2022 -> median_income | text to whole dollars | 3233 | 3233 | 3143 | 106 | 161,750,934 (sum of Employed_2023) |
-| 13J | USDA ERS employment and income | GEOID | left join onto the spine; 3221 matched | 3222 | 3222 | 3221 matched | 24 | 340,110,988 |
-| 14F | County Health Rankings | 5-digit FIPS Code | drop the second header row (variable codes such as fipscode and v069_rawvalue), which is not a county | 3205 | 3204 | 1 removed | 796 | 1,895.5914 (sum of Some College raw value) |
-| 15F | County Health Rankings | County FIPS Code | keep county rows; national and state rows (county code 000) removed | 3204 | 3152 | 52 removed | 796 | 1,860.2123 (sum of Some College raw value) |
-| 16C | County Health Rankings | Some College raw value -> some_college | share (0 to 1) times 100, in percent | 3152 | 3152 | 3143 | 797 | 1,860.2123 (sum of Some College raw value) |
-| 17J | County Health Rankings, some college | GEOID | left join onto the spine; 3144 matched | 3222 | 3222 | 3144 matched | 26 | 340,110,988 |
-| 18C | County Business Patterns | fipstate, fipscty -> GEOID | five-character text key built as fipstate + fipscty | 1100961 | 1100961 | 1100961 | 24 | n/a |
-| 19F | County Business Patterns (all industries) | naics | keep naics ------ (all industries), one row per county, to list the counties in the file | 1100961 | 3192 | 1097769 removed | 24 | 8,361,340 (sum of est) |
-| 20F | County Business Patterns (arts) | naics | keep naics 71---- (arts, entertainment, and recreation) | 1100961 | 2496 | 1098465 removed | 24 | 165,630 (sum of est) |
-| 21F | County Business Patterns (all industries) | fipscty | drop county code 999 (statewide, no county) | 3192 | 3142 | 50 removed | 24 | 8,321,112 |
-| 22F | County Business Patterns (arts) | fipscty | drop county code 999 (statewide, no county) | 2496 | 2496 | 0 removed | 24 | 165,630 |
-| 23C | County Business Patterns | est -> arts_estab | a county in the file with no naics 71---- row has no arts business with paid employees, so its count is 0 (the original est stays blank) | 3142 | 3142 | 646 | 3 | 165,630 (sum of arts_estab) |
-| 24J | County Business Patterns, arts businesses | GEOID | left join onto the spine; 3142 matched | 3222 | 3222 | 3142 matched | 28 | 340,110,988 |
-| 25C | Spine | arts_estab, POPESTIMATE2024 -> arts_per_10k | arts businesses per 10,000 residents; blank when either is blank | 3222 | 3222 | 3142 | 29 | 340,110,988 |
-| 26F | NOAA temperatures | year | keep 2015 to 2024 | 413364 | 31420 | 381944 removed | 17 | 2,394,651.2 (sum of July) |
-| 27C | NOAA temperatures | t01..t12 -> t01_f..t12_f | text to degrees F; the missing code -99.90 becomes blank (0 cells) | 31420 | 31420 | 0 | 29 | 2,394,651.2 (sum of July) |
-| 28C | NOAA temperatures | noaa_state, county -> GEOID | NOAA's state number translated to the Census state code by state name (NOAA 03 Arkansas -> 05), then + county code | 31420 | 31420 | 31420 | 30 | 2,394,651.2 (sum of July) |
-| 29A | NOAA temperatures | t01_f..t12_f -> tavg_01..tavg_12 | aggregate to one row per county: mean of each calendar month over 2015 to 2024 | 31420 | 3142 | 3142 counties | 13 | 239,465.1 (sum of July means) |
-| 30J | NOAA monthly temperatures, 2015-2024 | GEOID | left join onto the spine; 3133 matched | 3222 | 3222 | 3133 matched | 41 | 340,110,988 |
-| 31C | Spine | NAME, USPS -> label | display label such as Benton County, AR | 3222 | 3222 | 3222 | 42 | 340,110,988 |
+| 9C | Zillow rent | 2025-09-30, rent -> rent_change_1y | percent change in rent, September 2025 to September 2026; blank when the county's series starts after September 2025 (shown on the site as information, not used as a factor) | 1366 | 1366 | 1028 | 154 | 2,190,200.54 |
+| 10J | Zillow rent, September 2026 | GEOID | left join onto the spine; 1358 matched | 3222 | 3222 | 1358 matched | 19 | 340,110,988 |
+| 11F | USDA ERS | FIPS_Code | keep county rows; national and state rows (codes ending in 000) removed | 3286 | 3233 | 53 removed | 104 | 161,750,934 (sum of Employed_2023) |
+| 12C | USDA ERS | Employed_2018, Employed_2023 -> job_growth | percent change in employed residents, 2018 to 2023; blank when either year is blank | 3233 | 3233 | 3218 | 105 | 161,750,934 (sum of Employed_2023) |
+| 13C | USDA ERS | Median_Household_Income_2022 -> median_income | text to whole dollars | 3233 | 3233 | 3143 | 106 | 161,750,934 (sum of Employed_2023) |
+| 14J | USDA ERS employment and income | GEOID | left join onto the spine; 3221 matched | 3222 | 3222 | 3221 matched | 25 | 340,110,988 |
+| 15C | Spine | rent, median_income -> rent_burden | a year of rent (12 x September 2026 rent) as a percent of the county's 2022 median household income; blank when either is blank | 3222 | 3222 | 1358 | 26 | 340,110,988 |
+| 16F | County Health Rankings | 5-digit FIPS Code | drop the second header row (variable codes such as fipscode and v069_rawvalue), which is not a county | 3205 | 3204 | 1 removed | 796 | 1,895.5914 (sum of Some College raw value) |
+| 17F | County Health Rankings | County FIPS Code | keep county rows; national and state rows (county code 000) removed | 3204 | 3152 | 52 removed | 796 | 1,860.2123 (sum of Some College raw value) |
+| 18C | County Health Rankings | Some College raw value -> some_college | share (0 to 1) times 100, in percent | 3152 | 3152 | 3143 | 797 | 1,860.2123 (sum of Some College raw value) |
+| 19J | County Health Rankings, some college | GEOID | left join onto the spine; 3144 matched | 3222 | 3222 | 3144 matched | 28 | 340,110,988 |
+| 20C | County Business Patterns | fipstate, fipscty -> GEOID | five-character text key built as fipstate + fipscty | 1100961 | 1100961 | 1100961 | 24 | n/a |
+| 21F | County Business Patterns (all industries) | naics | keep naics ------ (all industries), one row per county, to list the counties in the file | 1100961 | 3192 | 1097769 removed | 24 | 8,361,340 (sum of est) |
+| 22F | County Business Patterns (arts) | naics | keep naics 71---- (arts, entertainment, and recreation) | 1100961 | 2496 | 1098465 removed | 24 | 165,630 (sum of est) |
+| 23F | County Business Patterns (all industries) | fipscty | drop county code 999 (statewide, no county) | 3192 | 3142 | 50 removed | 24 | 8,321,112 |
+| 24F | County Business Patterns (arts) | fipscty | drop county code 999 (statewide, no county) | 2496 | 2496 | 0 removed | 24 | 165,630 |
+| 25C | County Business Patterns | est -> arts_estab | a county in the file with no naics 71---- row has no arts business with paid employees, so its count is 0 (the original est stays blank) | 3142 | 3142 | 646 | 3 | 165,630 (sum of arts_estab) |
+| 26J | County Business Patterns, arts businesses | GEOID | left join onto the spine; 3142 matched | 3222 | 3222 | 3142 matched | 30 | 340,110,988 |
+| 27C | Spine | arts_estab, POPESTIMATE2024 -> arts_per_10k | arts businesses per 10,000 residents; blank when either is blank | 3222 | 3222 | 3142 | 31 | 340,110,988 |
+| 28F | NOAA temperatures | year | keep 2015 to 2024 | 413364 | 31420 | 381944 removed | 17 | 2,394,651.2 (sum of July) |
+| 29C | NOAA temperatures | t01..t12 -> t01_f..t12_f | text to degrees F; the missing code -99.90 becomes blank (0 cells) | 31420 | 31420 | 0 | 29 | 2,394,651.2 (sum of July) |
+| 30C | NOAA temperatures | noaa_state, county -> GEOID | NOAA's state number translated to the Census state code by state name (NOAA 03 Arkansas -> 05), then + county code | 31420 | 31420 | 31420 | 30 | 2,394,651.2 (sum of July) |
+| 31A | NOAA temperatures | t01_f..t12_f -> tavg_01..tavg_12 | aggregate to one row per county: mean of each calendar month over 2015 to 2024 | 31420 | 3142 | 3142 counties | 13 | 239,465.1 (sum of July means) |
+| 32J | NOAA monthly temperatures, 2015-2024 | GEOID | left join onto the spine; 3133 matched | 3222 | 3222 | 3133 matched | 43 | 340,110,988 |
+| 33C | Spine | NAME, USPS -> label | display label such as Benton County, AR | 3222 | 3222 | 3222 | 44 | 340,110,988 |
 
 ## Combining
 
@@ -185,4 +187,4 @@ Every step, in order, with its row counts. Filter steps are the only steps that 
 
 ## Check against one county
 
-Benton County, AR (05007): rent $1,607.48 a month in September 2026; employed residents 129,967 in 2018 and 151,167 in 2023, a change of 16.3 percent; some college 67.0 percent; 109 arts businesses for 321,566 residents, 3.39 per 10,000; July mean temperature 79.4 F; median household income $86,374.
+Benton County, AR (05007): rent $1,607.48 a month in September 2026; employed residents 129,967 in 2018 and 151,167 in 2023, a change of 16.3 percent; some college 67.0 percent; 109 arts businesses for 321,566 residents, 3.39 per 10,000; July mean temperature 79.4 F; median household income $86,374; a year of rent is 22.3 percent of that income.

@@ -206,10 +206,17 @@ months = [c for c in zori.columns if re.fullmatch(r"\d{4}-\d{2}-\d{2}", c)]
 zori["rent"] = pd.to_numeric(zori[RENT_MONTH])
 step("C", "Zillow rent", f"{RENT_MONTH} -> rent", "text to decimal dollars", len(zori), len(zori),
      int(zori["rent"].notna().sum()), zori.shape[1], f"{zori['rent'].sum():,.2f}")
+zori["rent_2025_09"] = pd.to_numeric(zori["2025-09-30"])
+zori["rent_change_1y"] = (zori["rent"] / zori["rent_2025_09"] - 1) * 100
+step("C", "Zillow rent", "2025-09-30, rent -> rent_change_1y", "percent change in rent, September 2025 to "
+     "September 2026; blank when the county's series starts after September 2025 (shown on the site as "
+     "information, not used as a factor)", len(zori), len(zori), int(zori["rent_change_1y"].notna().sum()),
+     zori.shape[1], f"{zori['rent'].sum():,.2f}")
 hist = zori[["GEOID"] + months].copy()
 hist.columns = ["GEOID"] + [c[:7] for c in months]
 zori_names = dict(zip(zori["GEOID"], zori["RegionName"] + ", " + zori["State"]))
-spine = left_join(spine, zori[["GEOID", "rent"]], "GEOID", "Zillow rent, September 2026", zori_names)
+spine = left_join(spine, zori[["GEOID", "rent", "rent_change_1y"]], "GEOID", "Zillow rent, September 2026",
+                  zori_names)
 
 # ---------------------------------------------------------------- USDA ERS employment and income
 ers = pd.read_excel(F_ERS, sheet_name=0, header=4, dtype=str)
@@ -239,6 +246,10 @@ ers_names = dict(zip(ers["GEOID"], ers["Area_Name"]))
 spine = left_join(spine, ers[["GEOID", "Employed_2018", "Employed_2023", "job_growth", "Metro_2023",
                               "Median_Household_Income_2022", "median_income"]],
                   "GEOID", "USDA ERS employment and income", ers_names)
+spine["rent_burden"] = 12 * spine["rent"] / spine["median_income"] * 100
+step("C", "Spine", "rent, median_income -> rent_burden", "a year of rent (12 x September 2026 rent) as a percent "
+     "of the county's 2022 median household income; blank when either is blank", len(spine), len(spine),
+     int(spine["rent_burden"].notna().sum()), spine.shape[1], f"{ctl(spine):,.0f}")
 
 # ---------------------------------------------------------------- County Health Rankings: some college
 chr_ = pd.read_csv(F_CHR, dtype=str, low_memory=False)
@@ -368,7 +379,7 @@ step("C", "Spine", "NAME, USPS -> label", "display label such as Benton County, 
 assert spine["GEOID"].is_unique and len(spine) == 3222
 
 site_cols = ["GEOID", "USPS", "STNAME", "region", "NAME", "label", "lat", "lon", CONTROL, "ALAND_SQMI",
-             "rent", "Employed_2018", "Employed_2023", "job_growth", "Some College raw value", "some_college",
+             "rent", "rent_change_1y", "rent_burden", "Employed_2018", "Employed_2023", "job_growth", "Some College raw value", "some_college",
              "arts_est_raw", "arts_estab", "arts_per_10k", "Metro_2023", "Median_Household_Income_2022",
              "median_income"]
 site = spine[site_cols]
@@ -434,15 +445,15 @@ benton = (f"Benton County, AR (05007): rent ${b['rent']:,.2f} a month in Septemb
           f"{b['job_growth']:.1f} percent; some college {b['some_college']:.1f} percent; {b['arts_estab']:.0f} arts "
           f"businesses for {int(b[CONTROL]):,} residents, {b['arts_per_10k']:.2f} per 10,000; July mean "
           f"temperature {tmp.set_index('GEOID').loc['05007', 'tavg_07']:.1f} F; median household income "
-          f"${b['median_income']:,.0f}.")
+          f"${b['median_income']:,.0f}; a year of rent is {b['rent_burden']:.1f} percent of that income.")
 say("\n" + benton)
-counts = {"rent": site["rent"].notna().sum(), "job_growth": site["job_growth"].notna().sum(),
+counts = {"rent": site["rent"].notna().sum(), "rent_burden": site["rent_burden"].notna().sum(), "job_growth": site["job_growth"].notna().sum(),
           "some_college": site["some_college"].notna().sum(), "arts_per_10k": site["arts_per_10k"].notna().sum(),
           "weather": len(tmp), "center point": site["lat"].notna().sum()}
 say(f"counties with a value: {counts}")
-all6 = site.dropna(subset=["rent", "job_growth", "some_college", "arts_per_10k", "lat"])
+all6 = site.dropna(subset=["rent", "rent_burden", "job_growth", "some_college", "arts_per_10k", "lat"])
 all6 = all6[all6["GEOID"].isin(tmp["GEOID"])]
-say(f"counties with all six factors: {len(all6)}")
+say(f"counties with all seven factors: {len(all6)}")
 
 # ---------------------------------------------------------------- cleaning log section
 hdr = ["| Step | Source | Column | What changed | Rows before | Rows after | Rows affected | Columns after | Control total after |",
@@ -472,7 +483,7 @@ for name, (r, c, cols) in columns.items():
     md += [f"| {a} | {t} | {e} |" for a, t, e in cols] + [""]
 md += ["## Missing and duplicates", ""] + [f"- {m}" for m in missing]
 md += [f"- Counties with a value, out of 3,222: " + ", ".join(f"{k} {v:,}" for k, v in counts.items()) + ".",
-       f"- Counties with a value in all six factors: {len(all6):,}.", ""]
+       f"- Counties with a value in all seven factors: {len(all6):,}.", ""]
 md += ["## Cleaning", "", "Every step, in order, with its row counts. Filter steps are the only steps that "
        "remove rows, and they report the count before and after.", ""] + hdr + body + [""]
 md += ["## Combining", ""]

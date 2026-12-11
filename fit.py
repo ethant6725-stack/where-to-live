@@ -17,6 +17,12 @@ FACTORS = {
                  measures="Typical monthly rent, September 2026",
                  source="Zillow Observed Rent Index (ZORI), county file, smoothed, all homes plus multifamily",
                  date="September 2026"),
+    "burden": dict(name="Local rent burden", column="rent_burden", better="lower", unit="percent of income",
+                   measures="A year of rent (12 times the September 2026 rent) as a percent of the county's median "
+                            "household income",
+                   source="Zillow Observed Rent Index (September 2026) divided by Census Bureau Small Area Income "
+                          "and Poverty Estimates median household income (2022), from the USDA ERS county file",
+                   date="rent September 2026, income 2022"),
     "jobs": dict(name="Job outlook", column="job_growth", better="higher", unit="percent",
                  measures="Change in the number of employed residents, 2018 to 2023",
                  source="USDA Economic Research Service, county unemployment and median household income file "
@@ -43,11 +49,12 @@ FACTORS = {
                    source="Census Bureau 2025 county gazetteer (county center points)",
                    date="2025"),
 }
-ORDER = ["rent", "jobs", "weather", "edu", "culture", "family"]
+ORDER = ["rent", "burden", "jobs", "weather", "edu", "culture", "family"]
 
-# Fixed color per factor (dark-mode categorical palette, validated adjacent order).
-COLORS = {"rent": "#338ced", "jobs": "#e76624", "weather": "#00a888", "edu": "#d28e05",
-          "culture": "#e24d8b", "family": "#0aac23"}
+# Fixed color per factor: the dark-mode categorical palette in its validated
+# order, so neighbors in a stacked bar stay apart for color-blind readers.
+COLORS = {"rent": "#338ced", "burden": "#e76624", "jobs": "#00a888", "weather": "#d28e05",
+          "edu": "#e24d8b", "culture": "#0aac23", "family": "#9887ef"}
 
 EARTH_MILES = 3958.8
 
@@ -117,7 +124,16 @@ def score(df, weights):
     return ranked, unranked
 
 
-def weights_from_order(order):
-    """Quiz order (best first) -> weights N, N-1, ..., 1."""
-    n = len(order)
-    return {k: n - i for i, k in enumerate(order)}
+def dollars_from_points(points, budget=100, unit=5):
+    """Turn quiz points into a budget of `budget` dollars in steps of `unit`,
+    in proportion to the points (largest-remainder rounding, so it adds up)."""
+    total = sum(points.values())
+    if total == 0:
+        return {k: 0 for k in points}
+    units = budget // unit
+    exact = {k: units * v / total for k, v in points.items()}
+    base = {k: int(x) for k, x in exact.items()}
+    left = units - sum(base.values())
+    for k in sorted(points, key=lambda k: (-(exact[k] - base[k]), ORDER.index(k)))[:left]:
+        base[k] += 1
+    return {k: base[k] * unit for k in points}

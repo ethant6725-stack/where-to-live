@@ -14,7 +14,8 @@ import fit  # noqa: E402
 
 counties, temps, _ = fit.load()
 df = fit.build_table(counties, temps, 55, 75)
-for w in ({"rent": 3, "jobs": 2, "edu": 1}, {"rent": 2, "jobs": 3, "edu": 1}):
+# The site weights are dollars out of $100; $30/$20/$10 is the same 3:2:1 ratio and must give the same result.
+for w in ({"rent": 3, "jobs": 2, "edu": 1}, {"rent": 30, "jobs": 20, "edu": 10}, {"rent": 2, "jobs": 3, "edu": 1}):
     ranked, unranked = fit.score(df, w)
     print(f"weights {w}: ranked {len(ranked)}, unranked {len(unranked)}")
     for g in ("05007", "05119"):
