@@ -14,8 +14,18 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import importlib
+from pathlib import Path
+
 import fit
-from fit import COLORS, FACTORS, ORDER
+
+# Streamlit reruns app.py after a code update but can keep an old fit module in memory
+# (seen on Streamlit Cloud). Reload fit whenever its file has changed since it was loaded.
+_fit_mtime = Path(fit.__file__).stat().st_mtime
+if getattr(fit, "_loaded_mtime", None) != _fit_mtime:
+    fit = importlib.reload(fit)
+    fit._loaded_mtime = _fit_mtime
+from fit import COLORS, FACTORS, ORDER  # noqa: E402
 
 st.set_page_config(page_title="The Relocation Terminal | Where should a finance graduate live?",
                    page_icon="📈", layout="wide", initial_sidebar_state="collapsed")
