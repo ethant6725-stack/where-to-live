@@ -592,7 +592,7 @@ with tabs[0]:
             fig.update_yaxes(autorange="reversed")
             fig.update_xaxes(range=[0, 100])
             chart_layout(fig, f"Where each of your top {len(top)} earns its points",
-                         height=max(320, 42 * len(top) + 110), x_title="Fit score points (0 to 100)")
+                         height=max(320, 42 * len(top) + 110), x_title="Fit score points (0 to 100)", y_title="County")
             show(fig, "drivers")
             st.html('<p class="note">Each segment is one factor\'s contribution: the county\'s score on that factor times '
                     'the dollars you placed on it, divided by your total. The segments of a bar add up to its fit score.</p>')
@@ -748,11 +748,11 @@ with tabs[2]:
             else:
                 edge = "A" if ((va > vb) == (FACTORS[k]["better"] == "higher")) else "B"
             rows.append({"Factor": FACTORS[k]["name"], "Better when": better_words(k), f"A: {la}": fmt_value(k, va),
-                         f"B: {lb}": fmt_value(k, vb), "Advantage": edge, "Your $": weights[k]})
+                         f"B: {lb}": fmt_value(k, vb), "Advantage": edge, "Your weight ($)": weights[k]})
         rows.append({"Factor": "Rent change, past year (info only)", "Better when": "lower",
                      f"A: {la}": ("no data" if pd.isna(ra["rent_change_1y"]) else f"{ra['rent_change_1y']:+.1f}%"),
                      f"B: {lb}": ("no data" if pd.isna(rbw["rent_change_1y"]) else f"{rbw['rent_change_1y']:+.1f}%"),
-                     "Advantage": "", "Your $": None})
+                     "Advantage": "", "Your weight ($)": None})
         st.dataframe(pd.DataFrame(rows), hide_index=True)
 
         names = [FACTORS[k]["name"] for k in facs]
@@ -797,7 +797,7 @@ with tabs[2]:
                                               + ("%{y:.1f}" if base is not None else "$%{y:,.0f}") + "<extra></extra>")
             if base is not None:
                 fig.add_hline(y=100, line=dict(color=MUTED, width=1, dash="dot"))
-            chart_layout(fig, "Rent performance, January 2015 to September 2026", height=380,
+            chart_layout(fig, "Rent performance, January 2015 to September 2026", height=380, x_title="Month",
                          y_title=(f"Rent index ({base} = 100)" if base is not None else "Typical monthly rent (dollars)"))
             fig.update_layout(hovermode="x unified")
             if base is None:
@@ -824,7 +824,8 @@ with tabs[2]:
                                        hovertemplate="%{y}<br>%{x}: %{text}<extra></extra>"))
             fig.update_yaxes(autorange="reversed", showgrid=False)
             fig.update_xaxes(showgrid=False, side="top")
-            chart_layout(fig, f"Comfort calendar: gold months average {lo} to {hi}°F", height=200, legend=False)
+            chart_layout(fig, f"Comfort calendar: average temperature by month (°F), gold months fall in {lo} to {hi}°F",
+                         height=200, legend=False)
             show(fig, "cmp_temp")
             st.html('<p class="note">Each cell is a calendar month\'s average temperature over 2015 to 2024 (NOAA nClimDiv). '
                     'Gold cells fall in your comfortable range; the count after each name is the Comfortable weather '
@@ -901,9 +902,15 @@ with tabs[4]:
         cov["weather"] = len(temps)
         cov["family"] = int(counties["lat"].notna().sum())
         md("### How this works")
-        md(f"One row is one US county or county equivalent, **{n_all:,} in all**, from the Census Bureau's 2025 "
-                    "county gazetteer. Each factor below is one column of that table, joined to it by the five-digit "
-                    "county code (FIPS), kept as text so a code such as 05007 keeps its leading zero.")
+        md(f"The site is built on the course county table (data_clean/county_table.csv): one row per US county or "
+           f"county equivalent, **{n_all:,} in all**, from the Census Bureau's 2025 county gazetteer with July 2024 "
+           "population estimates. Each factor below is one column added to that table by a left join on the "
+           "five-digit county code (FIPS), kept as text so a code such as 05007 keeps its leading zero.\n\n"
+           "**Sources already in the project folder:** Zillow rents, the USDA ERS employment and income file, the "
+           "county gazetteer, and the Census population estimates. **New sources downloaded for this site on "
+           "10 December 2026 and joined by county code:** NOAA nClimDiv county temperatures (Comfortable weather), "
+           "County Health Rankings 2025 (Education), Census County Business Patterns 2023 (Culture), and the Census "
+           "2024 county boundary file (the map).")
         md("#### The seven factors")
         st.dataframe(pd.DataFrame([{"Factor": FACTORS[k]["name"], "What it measures": FACTORS[k]["measures"],
                                     "Unit": FACTORS[k]["unit"], "Better when": better_words(k),
@@ -953,11 +960,11 @@ with tabs[4]:
             "county keeps the score it earns against all ranked counties in the US, shown in the US rank column.")
         best = ranked.iloc[0]
         ex = pd.DataFrame([{"Factor": FACTORS[k]["name"], "Value": fmt_value(k, best[FACTORS[k]["column"]]),
-                            "Score (0-100)": round(best[f"score_{k}"], 1), "Your $": weights[k],
-                            "$ × score": round(weights[k] * best[f"score_{k}"], 1)} for k in used])
+                            "Score (0-100)": round(best[f"score_{k}"], 1), "Your weight ($)": weights[k],
+                            "Weight × score": round(weights[k] * best[f"score_{k}"], 1)} for k in used])
         md(f"**Worked example with your allocation: {best['label']}**, your number 1.")
         st.dataframe(ex, hide_index=True)
-        md(f"Fit score = {ex['$ × score'].sum():,.1f} ÷ {total_w} = **{best['fit']:.1f}**, the best of {N:,} "
+        md(f"Fit score = {ex['Weight × score'].sum():,.1f} ÷ {total_w} = **{best['fit']:.1f}**, the best of {N:,} "
                     "ranked counties. (The sum uses unrounded scores.)")
 
         bt = counties[counties["GEOID"] == "05007"].iloc[0]
@@ -992,7 +999,12 @@ with tabs[4]:
             f"({bt['arts_per_10k']:.1f} per 10,000).")
 
         md("#### Caveats")
+        all_cols = [FACTORS[k]["column"] for k in ORDER if not (k == "family" and fam is None)]
+        n_all_factors = int(table[all_cols].notna().all(axis=1).sum())
         md(
+            f"- **Counties with a blank are left out.** A county with no value in any factor you fund is not ranked. "
+            f"With your allocation, {N:,} counties are ranked and {len(unranked):,} are left out; funding every "
+            f"factor leaves {n_all_factors:,} ranked.\n"
             f"- Zillow publishes a rent for {cov['rent']:,} of the {n_all:,} counties, mostly the larger rental markets, "
             "so a ranking that funds rent or rent burden covers those counties only. Put $0 on both to rank more.\n"
             "- Rent and local rent burden both rise with rent, so funding both counts rent twice. That is your call: "
