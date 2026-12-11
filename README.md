@@ -1,5 +1,7 @@
 # The Relocation Terminal: where should a finance graduate live?
 
+**Live site:** https://ethant6725-stack-where-to-live-app-oeujky.streamlit.app/
+
 A Streamlit website for the FINN 43203 (Financial Data Analytics I) capstone. A visitor fills out a short
 investor-style questionnaire; the answers become weights on six factors, and every US county gets a fit
 score from 0 to 100. The site ranks the counties, maps them, compares any two side by side, checks the rent
